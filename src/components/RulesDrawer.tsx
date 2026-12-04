@@ -27,7 +27,7 @@ export const RulesDrawer: React.FC<RulesDrawerProps> = ({ open, onClose }) => {
         <div className="flex items-center justify-between px-4 py-3 border-b border-amber-800/40 bg-[#070c0a]">
           <div className="flex items-center gap-2">
             <Trophy className="w-4 h-4 text-amber-400" />
-            <h2 className="font-bold text-amber-300 tracking-wide">牌型 & 血契规则</h2>
+            <h2 className="font-bold text-amber-300 tracking-wide">牌型与规则</h2>
           </div>
           <button
             type="button"
@@ -41,7 +41,7 @@ export const RulesDrawer: React.FC<RulesDrawerProps> = ({ open, onClose }) => {
         <div className="flex-1 overflow-y-auto p-4 space-y-5 text-sm">
           <section className="rounded-xl bg-stone-900/70 border border-amber-900/40 p-3 space-y-1.5">
             <h3 className="font-bold text-amber-300 text-xs uppercase tracking-wider">
-              28 张港式梭哈 · 零平局铁律
+              28 张港式五张梭哈 · 零平局铁律
             </h3>
             <p className="text-stone-300 leading-relaxed">
               仅使用 <span className="text-amber-200 font-semibold">8, 9, 10, J, Q, K, A</span> 四门花色共 28 张牌。
@@ -76,38 +76,30 @@ export const RulesDrawer: React.FC<RulesDrawerProps> = ({ open, onClose }) => {
             </div>
           </section>
 
-          <section className="rounded-xl bg-red-950/35 border border-red-800/50 p-3 space-y-2">
-            <div className="flex items-center gap-1.5 text-red-400 font-bold text-xs uppercase tracking-wider">
-              <Skull className="w-4 h-4" />
-              典当性命（血筹码）闭环
-            </div>
-            <ul className="space-y-1.5 text-stone-300 text-xs leading-relaxed list-disc pl-4">
-              <li>
-                <span className="text-red-300 font-semibold">1 条命 = 1000 血筹码</span>，每小局每人限押命 1 次。
-              </li>
-              <li>
-                行动时可选择「推光筹码并押命」，立刻借 1000 筹码连同原有筹码一次性 All-in 推入底池；对手用真筹码跟注即可，无需跟命。
-              </li>
-              <li>
-                <span className="text-amber-300 font-semibold">血债清算</span>：本局吃池后若筹码 ≥ 1000，自动扣 1000 赎命存活；若不足 1000，筹码清零并被<span className="text-red-400 font-semibold">当场枪决出局</span>转为观战。
-              </li>
-              <li>
-                新局开始时筹码为 0 的存活玩家，可选择「押命续命（借 1000 血筹码）」或「认输观战」。
-              </li>
-            </ul>
-          </section>
-
-          <section className="rounded-xl bg-stone-900/60 border border-stone-800 p-3 space-y-1">
+          <section className="rounded-xl bg-stone-900/60 border border-stone-800 p-3 space-y-2">
             <div className="flex items-center gap-1.5 text-amber-300 font-bold text-xs">
               <ShieldAlert className="w-4 h-4" />
-              底注递增表（初始筹码 1000）
+              递增底注（初始筹码 1000）
             </div>
-            <div className="grid grid-cols-2 gap-1.5 text-xs text-stone-300 pt-1">
+            <div className="grid grid-cols-2 gap-1.5 text-xs text-stone-300">
               <div>第 1～3 局：<span className="text-amber-300 font-bold">20</span></div>
               <div>第 4～6 局：<span className="text-amber-300 font-bold">40</span></div>
               <div>第 7～9 局：<span className="text-amber-300 font-bold">80</span></div>
-              <div>第 10 局起：<span className="text-red-400 font-bold">160 封顶</span></div>
+              <div>第 10 局起：<span className="text-amber-400 font-bold">160 封顶</span></div>
             </div>
+            <p className="text-[11px] text-stone-400 leading-relaxed">
+              开局筹码不足底注时（0 &lt; 筹码 ≤ 底注），投入全部剩余筹码并自动标记 All-in 参与主池争夺。
+            </p>
+          </section>
+
+          <section className="rounded-xl bg-red-950/25 border border-red-900/45 p-3 space-y-1.5">
+            <div className="flex items-center gap-1.5 text-red-400 font-bold text-xs uppercase tracking-wider">
+              <Skull className="w-4 h-4" />
+              筹码归零处刑淘汰 · 吃鸡制
+            </div>
+            <p className="text-stone-300 text-xs leading-relaxed">
+              每小局主边池结算完毕后，凡筹码归零的参战玩家将立即触发<span className="text-red-400 font-semibold">左轮处刑淘汰</span>并转为观战席，活到最后的唯一赢家夺得总冠军。
+            </p>
           </section>
         </div>
       </div>

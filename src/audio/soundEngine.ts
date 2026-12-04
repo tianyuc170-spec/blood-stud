@@ -45,9 +45,6 @@ class SoundEngine {
       case 'raise':
         this.playRaise(ctx);
         break;
-      case 'blood_pact':
-        this.playBloodPact(ctx);
-        break;
       case 'execution':
         this.playExecution(ctx);
         break;
@@ -150,32 +147,11 @@ class SoundEngine {
     this.playChip(ctx, 0.11);
   }
 
-  private playBloodPact(ctx: AudioContext): void {
-    const now = ctx.currentTime;
-    const beats = [0, 0.24, 0.72, 0.96];
-    beats.forEach((offset, idx) => {
-      const t = now + offset;
-      const osc = ctx.createOscillator();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(idx % 2 === 0 ? 64 : 52, t);
-      osc.frequency.exponentialRampToValueAtTime(30, t + 0.18);
-
-      const gain = ctx.createGain();
-      gain.gain.setValueAtTime(0.001, t);
-      gain.gain.linearRampToValueAtTime(idx % 2 === 0 ? 0.55 : 0.36, t + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
-
-      osc.connect(gain).connect(ctx.destination);
-      osc.start(t);
-      osc.stop(t + 0.21);
-    });
-  }
-
   private playExecution(ctx: AudioContext): void {
     const now = ctx.currentTime;
 
     // 1. Revolver cylinder spin & hammer cocking clicks
-    const clickOffsets = [0, 0.085, 0.17, 0.29];
+    const clickOffsets = [0, 0.085, 0.17, 0.28];
     clickOffsets.forEach((offset, idx) => {
       const t = now + offset;
       const osc = ctx.createOscillator();
@@ -192,8 +168,8 @@ class SoundEngine {
       osc.stop(t + 0.035);
     });
 
-    // 2. Gunshot blast
-    const shotTime = now + 0.5;
+    // 2. Heavy gunshot blast ~0.45s after cocking starts
+    const shotTime = now + 0.45;
     const noise = ctx.createBufferSource();
     noise.buffer = this.createNoiseBuffer(ctx, 0.55);
 

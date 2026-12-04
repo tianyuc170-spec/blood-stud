@@ -35,7 +35,6 @@ export interface EvaluatedHand {
 
 export type GamePhase =
   | 'LOBBY'
-  | 'SURVIVAL_CHECK'
   | 'BETTING'
   | 'AUTO_DEAL'
   | 'ROUND_END'
@@ -45,7 +44,6 @@ export type SoundCue =
   | 'deal'
   | 'chip'
   | 'raise'
-  | 'blood_pact'
   | 'execution'
   | 'fold'
   | 'win';
@@ -57,12 +55,10 @@ export interface PlayerState {
   isHost: boolean;
   connected: boolean;
   chips: number;
-  bloodDebt: number; // 0 or 1000
   folded: boolean;
   allIn: boolean;
   eliminated: boolean;
   waiting: boolean; // mid-game joiner waiting for next match / lobby
-  survivalPending: boolean;
   cards: Card[];
   roundBet: number;
   totalBet: number;
@@ -76,12 +72,10 @@ export interface PublicPlayerView {
   isHost: boolean;
   connected: boolean;
   chips: number;
-  bloodDebt: number;
   folded: boolean;
   allIn: boolean;
   eliminated: boolean;
   waiting: boolean;
-  survivalPending: boolean;
   cards: VisibleCard[];
   roundBet: number;
   totalBet: number;
@@ -98,15 +92,6 @@ export interface PotSliceView {
   winningHandLabel?: string;
 }
 
-export interface BloodLiquidationResult {
-  playerId: string;
-  playerName: string;
-  survived: boolean;
-  debtPaid: number;
-  reclaimedRemainder: number;
-  remainingChips: number;
-}
-
 export interface RoundSummary {
   earlyWin: boolean;
   pots: PotSliceView[];
@@ -115,14 +100,13 @@ export interface RoundSummary {
     playerName: string;
     amount: number;
   };
-  liquidations: BloodLiquidationResult[];
-  executedPlayerIds: string[];
+  newlyEliminatedIds: string[];
 }
 
 export interface LogEntry {
   id: number;
   text: string;
-  tone: 'normal' | 'blood' | 'gold' | 'danger';
+  tone: 'normal' | 'gold' | 'danger';
 }
 
 export interface RoomView {
@@ -135,19 +119,18 @@ export interface RoomView {
   currentMaxRoundBet: number;
   minRaise: number;
   activePlayerId: string | null;
-  hasBloodPactInHand: boolean;
   players: PublicPlayerView[];
   myId: string;
   logs: LogEntry[];
   roundSummary: RoundSummary | null;
+  newlyEliminatedIds: string[];
   championId: string | null;
   soundCue?: { id: number; cue: SoundCue };
 }
 
 export type ClientAction =
   | { type: 'START_GAME' }
-  | { type: 'SURVIVAL_CHOICE'; choice: 'blood' | 'quit' }
-  | { type: 'BET_ACTION'; action: 'check' | 'call' | 'raise' | 'allin' | 'blood_allin' | 'fold'; raiseTo?: number }
+  | { type: 'BET_ACTION'; action: 'check' | 'call' | 'raise' | 'allin' | 'fold'; raiseTo?: number }
   | { type: 'FORCE_OFFLINE_FOLD'; targetId: string }
   | { type: 'NEXT_HAND' }
   | { type: 'PLAY_AGAIN' }

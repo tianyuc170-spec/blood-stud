@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant mobile-landscape (@media (orientation: landscape) and (max-height: 540px));
+
 @layer base {
   html,
   body,
@@ -9,26 +11,78 @@
   }
 }
 
-@keyframes pulse-blood {
-  0%, 100% {
-    box-shadow: 0 0 18px rgba(185, 28, 28, 0.45), inset 0 0 28px rgba(153, 27, 27, 0.3);
-  }
-  50% {
-    box-shadow: 0 0 36px rgba(239, 68, 68, 0.78), inset 0 0 48px rgba(185, 28, 28, 0.55);
-  }
-}
-
 @keyframes execution-flash {
   0% {
     opacity: 0;
-    transform: scale(1.15);
+    transform: scale(1.12);
   }
-  20% {
+  18% {
     opacity: 1;
     transform: scale(0.98);
   }
   100% {
     opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes muzzle-flash {
+  0%, 19% {
+    opacity: 0;
+  }
+  21% {
+    opacity: 0.72;
+  }
+  27% {
+    opacity: 0.12;
+  }
+  34% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes screen-shake {
+  0%, 19% {
+    transform: translate3d(0, 0, 0);
+  }
+  21% {
+    transform: translate3d(-6px, 4px, 0);
+  }
+  24% {
+    transform: translate3d(6px, -4px, 0);
+  }
+  27% {
+    transform: translate3d(-4px, -3px, 0);
+  }
+  30% {
+    transform: translate3d(4px, 2px, 0);
+  }
+  34% {
+    transform: translate3d(-2px, 1px, 0);
+  }
+  38%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes vignette-contract {
+  0% {
+    opacity: 0;
+    transform: scale(1.15);
+  }
+  20% {
+    opacity: 0.95;
+    transform: scale(1);
+  }
+  85% {
+    opacity: 0.85;
+    transform: scale(0.98);
+  }
+  100% {
+    opacity: 0;
     transform: scale(1);
   }
 }
@@ -44,12 +98,20 @@
   }
 }
 
-.animate-blood-border {
-  animation: pulse-blood 1.6s ease-in-out infinite;
-}
-
 .animate-execution {
   animation: execution-flash 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-muzzle-flash {
+  animation: muzzle-flash 2.2s ease-out forwards;
+}
+
+.animate-screen-shake {
+  animation: screen-shake 2.2s ease-out forwards;
+}
+
+.animate-vignette-contract {
+  animation: vignette-contract 2.2s ease-in-out forwards;
 }
 
 .animate-deal {

@@ -1,10 +1,5 @@
 import { evaluateHand, compareEvaluatedHands } from './poker';
-import {
-  BloodLiquidationResult,
-  Card,
-  PotSliceView,
-  RoundSummary,
-} from './types';
+import { Card, PotSliceView, RoundSummary } from './types';
 
 export interface SettlePlayerInput {
   id: string;
@@ -14,7 +9,6 @@ export interface SettlePlayerInput {
   folded: boolean;
   eliminated: boolean;
   waiting: boolean;
-  bloodDebt: number;
   cards: Card[];
 }
 
@@ -29,12 +23,12 @@ export interface SettlementOutput {
 }
 
 /**
- * Pure settlement function for a single hand of Blood Stud:
+ * Pure settlement function for a single hand of traditional 28-card Hong Kong Stud:
  * 1. Refunds any uncalled bet above the second-highest contributor.
  * 2. Splits remaining contributions into main pot & side pots; awards each pot
- *    to the unique highest-ranked eligible player (zero ties, no extra bounty).
- * 3. Liquidates bloodDebt: if chips >= bloodDebt, deducts debt and survives;
- *    otherwise zeroes chips (system reclaims remainder) and eliminates player.
+ *    to the unique highest-ranked eligible player (zero ties).
+ * 3. Marks players who participated in this hand and end with chips <= 0 as
+ *    eliminated, recording strictly newly eliminated IDs in `newlyEliminatedIds`.
  * 4. Checks if only 1 surviving player remains (champion).
  */
 export function settleHand(inputs: SettlePlayerInput[]): SettlementOutput {
@@ -66,7 +60,6 @@ export function settleHand(inputs: SettlePlayerInput[]): SettlementOutput {
       };
     }
   } else if (contributors.length === 1) {
-    // Only 1 contributor (e.g. everyone else had 0 chips/folded)
     const sole = contributors[0]!;
     const refundAmount = sole.totalBet;
     sole.totalBet = 0;
@@ -172,44 +165,18 @@ export function settleHand(inputs: SettlePlayerInput[]): SettlementOutput {
     });
   });
 
-  // Reset totalBet for next hand clarity (already moved into chips/pots)
+  // Reset totalBet for next hand clarity
   for (const p of players) {
     p.totalBet = 0;
   }
 
-  // Step 3: Blood Debt Liquidation (strictly after pots are awarded)
-  const liquidations: BloodLiquidationResult[] = [];
-  const executedPlayerIds: string[] = [];
-
+  // Step 3: Traditional zero-chip elimination (never re-include previously eliminated players)
+  const newlyEliminatedIds: string[] = [];
   for (const p of players) {
-    if (p.bloodDebt > 0) {
-      if (p.chips >= p.bloodDebt) {
-        const debtPaid = p.bloodDebt;
-        p.chips -= debtPaid;
-        p.bloodDebt = 0;
-        liquidations.push({
-          playerId: p.id,
-          playerName: p.name,
-          survived: true,
-          debtPaid,
-          reclaimedRemainder: 0,
-          remainingChips: p.chips,
-        });
-      } else {
-        const reclaimedRemainder = p.chips;
-        p.chips = 0;
-        p.bloodDebt = 0;
-        p.eliminated = true;
-        executedPlayerIds.push(p.id);
-        liquidations.push({
-          playerId: p.id,
-          playerName: p.name,
-          survived: false,
-          debtPaid: reclaimedRemainder,
-          reclaimedRemainder,
-          remainingChips: 0,
-        });
-      }
+    if (!p.eliminated && !p.waiting && p.chips <= 0) {
+      p.chips = 0;
+      p.eliminated = true;
+      newlyEliminatedIds.push(p.id);
     }
   }
 
@@ -223,8 +190,7 @@ export function settleHand(inputs: SettlePlayerInput[]): SettlementOutput {
       earlyWin,
       pots,
       uncalledRefund,
-      liquidations,
-      executedPlayerIds,
+      newlyEliminatedIds,
     },
     championId,
   };

@@ -1,5 +1,4 @@
 import {
-  BLOOD_DEBT_VALUE,
   INITIAL_CHIPS,
   MAX_PLAYERS,
   MIN_PLAYERS,
@@ -40,7 +39,6 @@ export class BloodStudEngine {
   private currentMaxRoundBet = 0;
   private minRaise = 20;
   private activePlayerId: string | null = null;
-  private hasBloodPactInHand = false;
   private championId: string | null = null;
   private roundSummary: RoundSummary | null = null;
 
@@ -81,12 +79,10 @@ export class BloodStudEngine {
       isHost,
       connected: true,
       chips: waiting ? 0 : INITIAL_CHIPS,
-      bloodDebt: 0,
       folded: false,
       allIn: false,
       eliminated: false,
       waiting,
-      survivalPending: false,
       cards: [],
       roundBet: 0,
       totalBet: 0,
@@ -226,21 +222,10 @@ export class BloodStudEngine {
         return;
       }
 
-      case 'SURVIVAL_CHOICE': {
-        if (this.phase !== 'SURVIVAL_CHECK' || !actor.survivalPending) return;
-        this.applySurvivalChoice(actor, action.choice);
-        return;
-      }
-
       case 'FORCE_OFFLINE_FOLD': {
         if (!actor.isHost) return;
         const target = this.players.find((p) => p.id === action.targetId);
         if (!target || target.connected) return;
-        if (this.phase === 'SURVIVAL_CHECK' && target.survivalPending) {
-          this.addLog(`房主代离线玩家 ${target.name} 选择认输离桌`, 'danger');
-          this.applySurvivalChoice(target, 'quit');
-          return;
-        }
         if (this.phase === 'BETTING' && this.activePlayerId === target.id) {
           this.applyBetAction(target, { type: 'BET_ACTION', action: 'fold' }, true);
         }
@@ -269,7 +254,6 @@ export class BloodStudEngine {
 
   private removeLeavingPlayer(player: PlayerState): void {
     const wasActiveTurn = this.phase === 'BETTING' && this.activePlayerId === player.id;
-    const wasPendingSurvival = this.phase === 'SURVIVAL_CHECK' && player.survivalPending;
     const inActiveHand =
       (this.phase === 'BETTING' || this.phase === 'AUTO_DEAL') &&
       !player.folded &&
@@ -286,19 +270,7 @@ export class BloodStudEngine {
     // During active game, mark folded/eliminated and remove from lobby roster
     player.folded = true;
     player.eliminated = true;
-    player.survivalPending = false;
     this.addLog(`${player.name} 退出了房间`, 'danger');
-
-    if (wasPendingSurvival) {
-      this.players = this.players.filter((p) => p.id !== player.id);
-      const stillPending = this.players.some((p) => p.survivalPending);
-      if (!stillPending) {
-        this.finalizeSurvivalAndDeal();
-      } else {
-        this.callbacks.onBroadcastState();
-      }
-      return;
-    }
 
     if (wasActiveTurn) {
       this.advanceAfterAction(player.id);
@@ -329,7 +301,6 @@ export class BloodStudEngine {
     this.currentMaxRoundBet = 0;
     this.minRaise = 20;
     this.activePlayerId = null;
-    this.hasBloodPactInHand = false;
     this.roundSummary = null;
     this.championId = null;
     this.deck = [];
@@ -344,12 +315,10 @@ export class BloodStudEngine {
     this.roundSummary = null;
     for (const p of this.players) {
       p.chips = INITIAL_CHIPS;
-      p.bloodDebt = 0;
       p.folded = false;
       p.allIn = false;
       p.eliminated = false;
       p.waiting = false;
-      p.survivalPending = false;
       p.cards = [];
       p.roundBet = 0;
       p.totalBet = 0;
@@ -374,80 +343,13 @@ export class BloodStudEngine {
 
   private startNewHand(): void {
     this.clearAllTimers();
-    const survivors = this.getSurvivors();
-    if (survivors.length < 2) {
-      this.championId = survivors[0]?.id ?? null;
-      this.phase = 'OVER';
-      this.callbacks.onBroadcastState();
-      return;
-    }
-
-    this.handNumber += 1;
-    this.bettingRound = 0;
-    this.pot = 0;
-    this.currentMaxRoundBet = 0;
-    this.minRaise = getAnteForHand(this.handNumber);
-    this.activePlayerId = null;
-    this.hasBloodPactInHand = false;
-    this.roundSummary = null;
-    this.deck = [];
-
     for (const p of this.players) {
-      p.folded = p.eliminated || p.waiting;
-      p.allIn = false;
-      p.survivalPending = false;
-      p.cards = [];
-      p.roundBet = 0;
-      p.totalBet = 0;
-      p.hasActedThisRound = false;
-      p.lastActionText = undefined;
-      p.bloodDebt = 0;
-    }
-
-    // Check if any survivor starts with 0 chips -> SURVIVAL_CHECK
-    const zeroChipPlayers = survivors.filter((p) => p.chips === 0);
-    if (zeroChipPlayers.length > 0) {
-      for (const p of zeroChipPlayers) {
-        p.survivalPending = true;
+      if (!p.eliminated && !p.waiting && p.chips <= 0) {
+        p.chips = 0;
+        p.eliminated = true;
       }
-      this.phase = 'SURVIVAL_CHECK';
-      this.addLog(
-        `第 ${this.handNumber} 局开始前：${zeroChipPlayers.map((p) => p.name).join('、')} 筹码归零，进入续命抉择！`,
-        'blood',
-      );
-      this.callbacks.onBroadcastState();
-      return;
     }
 
-    this.finalizeSurvivalAndDeal();
-  }
-
-  private applySurvivalChoice(player: PlayerState, choice: 'blood' | 'quit'): void {
-    player.survivalPending = false;
-    if (choice === 'blood') {
-      player.chips = BLOOD_DEBT_VALUE;
-      player.bloodDebt = BLOOD_DEBT_VALUE;
-      player.lastActionText = '押命续命';
-      this.hasBloodPactInHand = true;
-      this.triggerSound('blood_pact');
-      this.addLog(`${player.name} 典当性命，借入 1000 血筹码续命！`, 'blood');
-    } else {
-      player.eliminated = true;
-      player.folded = true;
-      player.lastActionText = '认输观战';
-      this.addLog(`${player.name} 认输退场，转为观战。`, 'danger');
-    }
-
-    const stillPending = this.players.some((p) => p.survivalPending);
-    if (stillPending) {
-      this.callbacks.onBroadcastState();
-      return;
-    }
-
-    this.finalizeSurvivalAndDeal();
-  }
-
-  private finalizeSurvivalAndDeal(): void {
     const survivors = this.getSurvivors();
     if (survivors.length < 2) {
       this.championId = survivors[0]?.id ?? null;
@@ -460,6 +362,25 @@ export class BloodStudEngine {
       );
       this.callbacks.onBroadcastState();
       return;
+    }
+
+    this.handNumber += 1;
+    this.bettingRound = 0;
+    this.pot = 0;
+    this.currentMaxRoundBet = 0;
+    this.minRaise = getAnteForHand(this.handNumber);
+    this.activePlayerId = null;
+    this.roundSummary = null;
+    this.deck = [];
+
+    for (const p of this.players) {
+      p.folded = p.eliminated || p.waiting;
+      p.allIn = false;
+      p.cards = [];
+      p.roundBet = 0;
+      p.totalBet = 0;
+      p.hasActedThisRound = false;
+      p.lastActionText = undefined;
     }
 
     const ante = getAnteForHand(this.handNumber);
@@ -674,36 +595,7 @@ export class BloodStudEngine {
         }
         actor.lastActionText = `梭哈 All-in (${added})`;
         this.triggerSound('raise');
-        this.addLog(`${actor.name} 推光真筹码 All-in（+${added}）！`, 'gold');
-        break;
-      }
-
-      case 'blood_allin': {
-        if (actor.bloodDebt !== 0) return;
-        actor.bloodDebt = BLOOD_DEBT_VALUE;
-        actor.chips += BLOOD_DEBT_VALUE;
-        const added = actor.chips;
-        actor.chips = 0;
-        actor.roundBet += added;
-        actor.totalBet += added;
-        this.pot += added;
-        actor.allIn = true;
-        actor.hasActedThisRound = true;
-        this.hasBloodPactInHand = true;
-
-        if (actor.roundBet > this.currentMaxRoundBet) {
-          const diff = actor.roundBet - this.currentMaxRoundBet;
-          if (diff >= this.minRaise) {
-            this.minRaise = diff;
-          }
-          this.currentMaxRoundBet = actor.roundBet;
-        }
-        actor.lastActionText = `押命 All-in (${added})`;
-        this.triggerSound('blood_pact');
-        this.addLog(
-          `${actor.name} 典当了性命，压上 1000 血筹码！（本轮推入 ${added}）`,
-          'blood',
-        );
+        this.addLog(`${actor.name} 推光筹码 All-in（+${added}）！`, 'gold');
         break;
       }
     }
@@ -785,7 +677,6 @@ export class BloodStudEngine {
         folded: p.folded,
         eliminated: p.eliminated,
         waiting: p.waiting,
-        bloodDebt: p.bloodDebt,
         cards: p.cards,
       })),
     );
@@ -797,7 +688,6 @@ export class BloodStudEngine {
         target.chips = settled.chips;
         target.totalBet = settled.totalBet;
         target.roundBet = 0;
-        target.bloodDebt = settled.bloodDebt;
         target.eliminated = settled.eliminated;
         if (settled.finalHandLabel) {
           finalLabels.set(target.id, settled.finalHandLabel);
@@ -820,21 +710,16 @@ export class BloodStudEngine {
         'gold',
       );
     }
-    for (const liq of result.summary.liquidations) {
-      if (liq.survived) {
-        this.addLog(
-          `🩸 ${liq.playerName} 偿还 ${liq.debtPaid} 血债，成功赎回性命（余 ${liq.remainingChips}）！`,
-          'blood',
-        );
-      } else {
-        this.addLog(
-          `🔫 ${liq.playerName} 赎命失败，欠债被清零处决，转为观战！`,
-          'danger',
-        );
+
+    for (const elimId of result.summary.newlyEliminatedIds) {
+      const p = this.players.find((pl) => pl.id === elimId);
+      if (p) {
+        p.lastActionText = '已处决';
+        this.addLog(`🔫 ${p.name} 筹码归零，处刑淘汰，转为观战！`, 'danger');
       }
     }
 
-    if (result.summary.executedPlayerIds.length > 0) {
+    if (result.summary.newlyEliminatedIds.length > 0) {
       this.triggerSound('execution');
     } else {
       this.triggerSound('win');
@@ -852,19 +737,23 @@ export class BloodStudEngine {
 
     this.callbacks.onBroadcastState();
 
+    // Reserve ~2.5s+ when execution drama plays, all tracked in clearAllTimers()
+    const settleHoldMs =
+      result.summary.newlyEliminatedIds.length > 0 ? 4500 : 3200;
+
     this.scheduleTimeout(() => {
       if (this.phase !== 'ROUND_END') return;
       if (this.championId) {
         this.phase = 'OVER';
         const champ = this.players.find((p) => p.id === this.championId);
         if (champ) {
-          this.addLog(`🏆 ${champ.name} 统治全桌，夺得血筹吃鸡总冠军！`, 'gold');
+          this.addLog(`🏆 ${champ.name} 统治全桌，夺得港式五张总冠军！`, 'gold');
         }
         this.callbacks.onBroadcastState();
       } else {
         this.startNewHand();
       }
-    }, 4200);
+    }, settleHoldMs);
   }
 
   /**
@@ -912,12 +801,10 @@ export class BloodStudEngine {
         isHost: p.isHost,
         connected: p.connected,
         chips: p.chips,
-        bloodDebt: p.bloodDebt,
         folded: p.folded,
         allIn: p.allIn,
         eliminated: p.eliminated,
         waiting: p.waiting,
-        survivalPending: p.survivalPending,
         cards: visibleCards,
         roundBet: p.roundBet,
         totalBet: p.totalBet,
@@ -937,11 +824,14 @@ export class BloodStudEngine {
       currentMaxRoundBet: this.currentMaxRoundBet,
       minRaise: this.minRaise,
       activePlayerId: this.activePlayerId,
-      hasBloodPactInHand: this.hasBloodPactInHand,
       players: publicPlayers,
       myId: viewerId,
       logs: [...this.logs],
       roundSummary: this.roundSummary,
+      newlyEliminatedIds:
+        this.phase === 'ROUND_END' || this.phase === 'OVER'
+          ? [...(this.roundSummary?.newlyEliminatedIds ?? [])]
+          : [],
       championId: this.championId,
       soundCue: this.latestSound,
     };
